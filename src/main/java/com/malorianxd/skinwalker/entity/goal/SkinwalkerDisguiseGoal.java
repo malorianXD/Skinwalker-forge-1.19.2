@@ -2,6 +2,7 @@ package com.malorianxd.skinwalker.entity.goal;
 
 import com.malorianxd.skinwalker.entity.SkinwalkerEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -10,10 +11,10 @@ import java.util.List;
 
 /**
  * Uncanny disguised animal behavior:
- * - Stands unnaturally still (does not graze, does not flee predators).
- * - Tracks the nearest player with an unblinking stare.
- * - Occasionally snaps/twitches its head with a subtle neck-crack sound.
- * - Calls reveal() if a survival/adventure player enters 8 blocks OR stares directly at it for > 3 seconds.
+ * - Normally stands unnaturally still, tracking the nearest player within 24 blocks,
+ *   periodically snapping its neck sideways and emitting broken animal mimic calls.
+ * - After re-disguising (peacefulTicks > 0 for 12s), gently wanders near the nearby herd
+ *   and suppresses automatic proximity/stare reveal (direct attack still reveals it!).
  */
 public class SkinwalkerDisguiseGoal extends Goal {
     private static final double STARE_RANGE = 24.0D;
@@ -22,6 +23,7 @@ public class SkinwalkerDisguiseGoal extends Goal {
     private final SkinwalkerEntity mob;
     private int nextTwitchDelay = 50;
     private int nextMimicDelay = 95;
+    private int nextHerdWanderDelay = 40;
 
     public SkinwalkerDisguiseGoal(SkinwalkerEntity mob) {
         this.mob = mob;
@@ -44,11 +46,29 @@ public class SkinwalkerDisguiseGoal extends Goal {
         this.mob.setTarget(null);
         this.nextTwitchDelay = 40 + this.mob.getRandom().nextInt(55);
         this.nextMimicDelay = 80 + this.mob.getRandom().nextInt(100);
+        this.nextHerdWanderDelay = 30 + this.mob.getRandom().nextInt(50);
     }
 
     @Override
     public void tick() {
-        this.mob.getNavigation().stop();
+        boolean peacefulWindow = this.mob.getPeacefulTicks() > 0;
+
+        if (peacefulWindow) {
+            // Gently blend with the nearest herd animal during the 12-second cooldown
+            if (--this.nextHerdWanderDelay <= 0) {
+                this.nextHerdWanderDelay = 50 + this.mob.getRandom().nextInt(60);
+                Animal herdMate = this.mob.findNearestMimicAnimal(20.0D);
+                if (herdMate != null && this.mob.distanceToSqr(herdMate) > 16.0D) {
+                    this.mob.getNavigation().moveTo(herdMate, 0.52D);
+                } else {
+                    double ox = (this.mob.getRandom().nextDouble() - 0.5D) * 8.0D;
+                    double oz = (this.mob.getRandom().nextDouble() - 0.5D) * 8.0D;
+                    this.mob.getNavigation().moveTo(this.mob.getX() + ox, this.mob.getY(), this.mob.getZ() + oz, 0.45D);
+                }
+            }
+        } else {
+            this.mob.getNavigation().stop();
+        }
 
         List<Player> nearbyPlayers = this.mob.level.getEntitiesOfClass(
                 Player.class,
@@ -68,14 +88,11 @@ public class SkinwalkerDisguiseGoal extends Goal {
                 closest = player;
             }
 
-            if (!player.isCreative()) {
-                // Proximity trigger (< 8.0 blocks)
+            if (!peacefulWindow && !player.isCreative()) {
                 if (dSqr < SkinwalkerEntity.REVEAL_PROXIMITY_SQR) {
                     this.mob.reveal(player);
                     return;
                 }
-
-                // Direct gaze trigger (> 3 seconds staring straight at it)
                 if (isPlayerStaringAtMob(player)) {
                     anyoneStaring = true;
                     staringPlayer = player;
@@ -87,30 +104,33 @@ public class SkinwalkerDisguiseGoal extends Goal {
             this.mob.getLookControl().setLookAt(closest, 40.0F, 40.0F);
         }
 
-        if (anyoneStaring) {
-            int ticks = this.mob.getStareTicks() + 1;
-            this.mob.setStareTicks(ticks);
-            // Twitch nervously & let out a broken mimic cry halfway through being stared at
-            if (ticks == 30) {
-                this.mob.triggerDisguiseTwitch();
-                this.mob.playDisguiseMimicSound();
+        if (!peacefulWindow) {
+            if (anyoneStaring) {
+                int ticks = this.mob.getStareTicks() + 1;
+                this.mob.setStareTicks(ticks);
+                if (ticks == 30) {
+                    this.mob.triggerDisguiseTwitch();
+                    this.mob.playDisguiseMimicSound();
+                }
+                if (ticks >= SkinwalkerEntity.REVEAL_STARE_TICKS) {
+                    this.mob.reveal(staringPlayer);
+                    return;
+                }
+            } else if (this.mob.getStareTicks() > 0) {
+                this.mob.setStareTicks(Math.max(0, this.mob.getStareTicks() - 2));
             }
-            if (ticks >= SkinwalkerEntity.REVEAL_STARE_TICKS) {
-                this.mob.reveal(staringPlayer);
-                return;
-            }
-        } else if (this.mob.getStareTicks() > 0) {
-            this.mob.setStareTicks(Math.max(0, this.mob.getStareTicks() - 2));
         }
 
-        // Occasional unnatural neck snap even while unprovoked
+        // Occasional unnatural neck snap with click (even during peaceful herd wandering!)
         if (--this.nextTwitchDelay <= 0) {
             this.mob.triggerDisguiseTwitch();
-            this.nextTwitchDelay = 50 + this.mob.getRandom().nextInt(80);
+            this.nextTwitchDelay = peacefulWindow
+                    ? (70 + this.mob.getRandom().nextInt(90))
+                    : (50 + this.mob.getRandom().nextInt(80));
         }
 
-        // Every few seconds emit a broken/warped animal call betraying its inhuman nature
-        if (--this.nextMimicDelay <= 0) {
+        // Periodically emit a broken/warped animal call betraying its inhuman nature
+        if (!peacefulWindow && --this.nextMimicDelay <= 0) {
             this.mob.playDisguiseMimicSound();
             this.mob.triggerDisguiseTwitch();
             this.nextMimicDelay = 90 + this.mob.getRandom().nextInt(110);

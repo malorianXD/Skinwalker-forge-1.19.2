@@ -16,7 +16,9 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -51,7 +53,7 @@ public class SkinwalkerGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker", timeoutTicks = 50)
+    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker", timeoutTicks = 70)
     public static void disguiseAndRevealTransform(GameTestHelper helper) {
         SkinwalkerEntity entity = helper.spawnWithNoFreeWill(ModEntities.SKINWALKER.get(), CENTER);
         entity.setNoAi(true);
@@ -66,16 +68,16 @@ public class SkinwalkerGameTests {
         entity.reveal(null);
 
         check(helper, !entity.isDisguised(), "Skinwalker must leave disguise on reveal()");
-        check(helper, SkinwalkerEntity.TRANSFORM_DURATION == 24,
-                "Expected TRANSFORM_DURATION=24, got " + SkinwalkerEntity.TRANSFORM_DURATION);
-        check(helper, entity.getTransformTicks() == SkinwalkerEntity.TRANSFORM_DURATION,
-                "Expected transformTicks=" + SkinwalkerEntity.TRANSFORM_DURATION + ", got " + entity.getTransformTicks());
+        check(helper, SkinwalkerEntity.TRANSFORM_DURATION == 45,
+                "Expected TRANSFORM_DURATION=45, got " + SkinwalkerEntity.TRANSFORM_DURATION);
+        check(helper, entity.getTransformTicks() == 45,
+                "Expected transformTicks=45, got " + entity.getTransformTicks());
         check(helper, Math.abs(entity.getBbHeight() - SkinwalkerEntity.TRUE_HEIGHT) < 0.01F,
                 "True form hitbox should restore immediately on reveal()");
 
-        helper.runAfterDelay(30, () -> {
+        helper.runAfterDelay(50, () -> {
             check(helper, entity.getTransformTicks() == 0,
-                    "Expected transformTicks to reach 0 after 30 ticks, got " + entity.getTransformTicks());
+                    "Expected transformTicks to reach 0 after 50 ticks, got " + entity.getTransformTicks());
             helper.succeed();
         });
     }
@@ -202,6 +204,54 @@ public class SkinwalkerGameTests {
         check(helper, night > dusk, "Night should spawn more often than dusk");
         check(helper, middayRain > middayClear, "Rain/fog should boost daytime spawn chance");
         check(helper, nightStorm >= night, "Stormy night should stay at or above clear night chance");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker")
+    public static void stealthRetreatAndReDisguiseCopiesSheepColor(GameTestHelper helper) {
+        SkinwalkerEntity entity = helper.spawnWithNoFreeWill(ModEntities.SKINWALKER.get(), CENTER);
+        entity.setNoAi(true);
+
+        Sheep sheep = helper.spawnWithNoFreeWill(EntityType.SHEEP, CENTER.east(2));
+        sheep.setNoAi(true);
+        sheep.setColor(DyeColor.MAGENTA);
+
+        entity.setDisguised(false);
+        entity.startStealthRetreat();
+        check(helper, entity.isRetreating(), "Should be retreating");
+        check(helper, entity.isStealthRetreat(), "Should be in stealth retreat mode");
+        check(helper, Math.abs(entity.getAttributeValue(Attributes.MOVEMENT_SPEED) - 0.38D) < 0.005D,
+                "Expected retreat speed 0.38, got " + entity.getAttributeValue(Attributes.MOVEMENT_SPEED));
+
+        entity.reDisguise();
+        check(helper, entity.isDisguised(), "reDisguise() must restore disguised state");
+        check(helper, !entity.isRetreating(), "reDisguise() must clear retreating flag");
+        check(helper, entity.getDisguiseType() == DisguiseType.SHEEP,
+                "Expected SHEEP disguise copied from nearby sheep, got " + entity.getDisguiseType());
+        check(helper, entity.getDisguiseWoolColor() == DyeColor.MAGENTA,
+                "Expected MAGENTA wool copied from sheep, got " + entity.getDisguiseWoolColor());
+        check(helper, entity.getPeacefulTicks() == SkinwalkerEntity.POST_REDISGUISE_PEACEFUL_TICKS,
+                "Expected 240 peaceful ticks, got " + entity.getPeacefulTicks());
+
+        CompoundTag tag = new CompoundTag();
+        entity.addAdditionalSaveData(tag);
+        SkinwalkerEntity restored = ModEntities.SKINWALKER.get().create(helper.getLevel());
+        check(helper, restored != null, "Could not allocate Skinwalker for NBT check");
+        restored.readAdditionalSaveData(tag);
+        check(helper, restored.getDisguiseWoolColor() == DyeColor.MAGENTA, "Wool color should persist in NBT");
+        check(helper, restored.getPeacefulTicks() == 240, "PeacefulTicks should persist in NBT");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker")
+    public static void pigDisguiseAndFallbackReDisguise(GameTestHelper helper) {
+        check(helper, DisguiseType.byId(DisguiseType.PIG.getId()) == DisguiseType.PIG, "PIG disguise enum lookup failed");
+        SkinwalkerEntity entity = helper.spawnWithNoFreeWill(ModEntities.SKINWALKER.get(), CENTER);
+        entity.setNoAi(true);
+        entity.setDisguised(false);
+        entity.reDisguise(null);
+        check(helper, entity.isDisguised(), "Fallback reDisguise(null) must set disguised=true");
+        check(helper, entity.getPeacefulTicks() == 240, "Fallback reDisguise(null) must grant 240 peaceful ticks");
         helper.succeed();
     }
 }

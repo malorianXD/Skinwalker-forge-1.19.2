@@ -425,29 +425,52 @@ public class SkinwalkerModel extends HierarchicalModel<SkinwalkerEntity> {
             applyPounceAnim(p);
         }
 
-        // --- 4. TRANSFORMATION / REVEAL STRETCH (0.42 -> 1.0 of 24-tick reveal) ---
+        // --- 4. PHASE 2 STEPPED JOINT CALIBRATION (elapsed ticks 19 -> 45) ---
         if (entity.getTransformTicks() > 0) {
-            float rawProgress = entity.getTransformProgress(this.partialTick);
-            float emerge = Mth.clamp((rawProgress - 0.42F) / 0.58F, 0.0F, 1.0F);
-            float smooth = 1.0F - (1.0F - emerge) * (1.0F - emerge);
-            float convulse = (1.0F - smooth) * 0.28F;
+            float elapsed = entity.getTransformElapsed(this.partialTick);
+            if (elapsed >= SkinwalkerEntity.TRANSFORM_PHASE1_END) {
+                // Quantized steps snapping sharply every ~5 ticks (ticks 19..45 -> 6 discrete alignment steps)
+                int stepIdx = Mth.clamp((int) ((elapsed - 19.0F) / 5.0F), 0, 5);
+                float align = stepIdx / 5.0F;
+                float remaining = 1.0F - align;
+                float microSnap = remaining * Mth.sin(ageInTicks * 4.0F) * 0.06F;
 
-            // Rise convulsively from crouched animal silhouette straight up into full 2.9-block horror
-            this.hips.y = Mth.lerp(smooth, -6.0F, -20.5F);
-            this.torso.xRot = Mth.lerp(smooth, 1.28F, 0.18F) + Mth.sin(ageInTicks * 3.8F) * convulse;
-            this.torso.zRot += Mth.cos(ageInTicks * 4.5F) * convulse * 0.7F;
-            this.neck.xRot = Mth.lerp(smooth, 0.90F, 0.18F);
-            this.head.xRot = Mth.lerp(smooth, -0.35F, -0.82F) + Mth.cos(ageInTicks * 3.4F) * convulse;
-            this.head.zRot += Mth.sin(ageInTicks * 5.2F) * convulse;
+                this.hips.y = Mth.lerp(align, -12.0F, this.hips.y);
 
-            // Arms flare violently outward during roar
-            this.rightUpperArm.xRot = Mth.lerp(smooth, -1.2F, -0.75F);
-            this.rightUpperArm.zRot = Mth.lerp(smooth, 0.15F, 0.96F);
-            this.leftUpperArm.xRot = Mth.lerp(smooth, -1.2F, -0.75F);
-            this.leftUpperArm.zRot = Mth.lerp(smooth, -0.15F, -0.96F);
+                // Strongly contorted initial joint offsets snapping toward combat pose
+                this.torso.xRot = Mth.lerp(align, 1.18F, this.torso.xRot) + microSnap;
+                this.torso.zRot = Mth.lerp(align, -0.32F, this.torso.zRot);
+                this.torso.yRot = Mth.lerp(align, 0.28F, this.torso.yRot);
 
-            // Jaw ripped wide open in a tearing screech
-            this.jaw.xRot = 0.90F + Mth.sin(ageInTicks * 3.1F) * 0.09F;
+                this.neck.xRot = Mth.lerp(align, 0.82F, this.neck.xRot);
+                this.neck.zRot = Mth.lerp(align, 0.85F, 0.0F) + microSnap;
+
+                this.head.xRot = Mth.lerp(align, 0.70F, this.head.xRot);
+                this.head.zRot = Mth.lerp(align, -0.45F, this.head.zRot);
+
+                this.rightUpperArm.xRot = Mth.lerp(align, -0.95F, this.rightUpperArm.xRot);
+                this.rightUpperArm.zRot = Mth.lerp(align, 0.65F, this.rightUpperArm.zRot);
+                this.leftUpperArm.xRot = Mth.lerp(align, -0.45F, this.leftUpperArm.xRot);
+                this.leftUpperArm.zRot = Mth.lerp(align, -0.35F, this.leftUpperArm.zRot);
+
+                this.rightForearm.xRot = Mth.lerp(align, 1.10F, this.rightForearm.xRot);
+                this.leftForearm.xRot = Mth.lerp(align, 1.10F, this.leftForearm.xRot);
+
+                this.rightShin.xRot = Mth.lerp(align, 1.52F, this.rightShin.xRot);
+                this.leftShin.xRot = Mth.lerp(align, 0.35F, this.leftShin.xRot);
+
+                if (elapsed >= SkinwalkerEntity.TRANSFORM_ROAR_TICK) {
+                    // Tick 40+: jaw realigns and rips wide open in a roar!
+                    this.jaw.xRot = 0.94F + Mth.sin(ageInTicks * 2.8F) * 0.06F;
+                    this.jaw.yRot = 0.0F;
+                    this.jaw.zRot = 0.0F;
+                } else {
+                    // Skewed, dislocated lower jaw snapping straight over ticks 19-39
+                    this.jaw.xRot = Mth.lerp(align, 0.55F, 0.14F);
+                    this.jaw.yRot = Mth.lerp(align, 0.34F, 0.0F);
+                    this.jaw.zRot = Mth.lerp(align, -0.22F, 0.0F);
+                }
+            }
         }
     }
 

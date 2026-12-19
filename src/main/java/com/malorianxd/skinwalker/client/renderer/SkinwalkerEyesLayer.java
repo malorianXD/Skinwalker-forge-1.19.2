@@ -44,7 +44,7 @@ public class SkinwalkerEyesLayer extends EyesLayer<SkinwalkerEntity, SkinwalkerM
         if (entity.isDisguised()) {
             return;
         }
-        if (entity.getTransformTicks() > 0 && entity.getTransformProgress(partialTicks) < 0.42F) {
+        if (entity.getTransformTicks() > 0 && entity.getTransformElapsed(partialTicks) < SkinwalkerEntity.TRANSFORM_PHASE1_END) {
             return;
         }
         super.render(poseStack, buffer, packedLight, entity, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);

@@ -6,7 +6,8 @@ public enum DisguiseType {
     WOLF(0, "wolf"),
     SHEEP(1, "sheep"),
     COW(2, "cow"),
-    FOX(3, "fox");
+    FOX(3, "fox"),
+    PIG(4, "pig");
 
     private static final DisguiseType[] VALUES = values();
 

@@ -1,0 +1,62 @@
+{
+  "entity.skinwalker.ambient": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.ambient",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/ambient_1", "volume": 0.9 },
+      { "name": "skinwalker:entity/skinwalker/ambient_2", "volume": 0.9 }
+    ]
+  },
+  "entity.skinwalker.growl": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.growl",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/growl_1", "volume": 1.0 },
+      { "name": "skinwalker:entity/skinwalker/growl_2", "volume": 1.0 }
+    ]
+  },
+  "entity.skinwalker.reveal": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.reveal",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/reveal_1", "volume": 1.0, "attenuation_distance": 32 },
+      { "name": "skinwalker:entity/skinwalker/reveal_2", "volume": 1.0, "attenuation_distance": 32 }
+    ]
+  },
+  "entity.skinwalker.hurt": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.hurt",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/hurt_1", "volume": 0.95 },
+      { "name": "skinwalker:entity/skinwalker/hurt_2", "volume": 0.95 }
+    ]
+  },
+  "entity.skinwalker.death": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.death",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/death_1", "volume": 1.0, "attenuation_distance": 24 }
+    ]
+  },
+  "entity.skinwalker.attack": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.attack",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/attack_1", "volume": 0.95 },
+      { "name": "skinwalker:entity/skinwalker/attack_2", "volume": 0.95 }
+    ]
+  },
+  "entity.skinwalker.pounce": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.pounce",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/pounce_1", "volume": 1.0, "attenuation_distance": 24 }
+    ]
+  },
+  "entity.skinwalker.step": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.step",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/step_1", "volume": 0.7 },
+      { "name": "skinwalker:entity/skinwalker/step_2", "volume": 0.7 }
+    ]
+  },
+  "entity.skinwalker.disguise_twitch": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.disguise_twitch",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/twitch_1", "volume": 0.65, "attenuation_distance": 14 }
+    ]
+  }
+}

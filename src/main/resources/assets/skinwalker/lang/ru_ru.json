@@ -1,0 +1,18 @@
+{
+  "itemGroup.skinwalker": "Скинволкер",
+  "entity.skinwalker.skinwalker": "Скинволкер",
+  "item.skinwalker.skinwalker_spawn_egg": "Яйцо призыва Скинволкера",
+  "item.skinwalker.skinwalker_spawn_egg.tooltip": "ПКМ: Истинная форма | Shift + ПКМ: Маскировка",
+  "effect.skinwalker.bleeding": "Кровотечение",
+  "death.attack.skinwalker.bleed": "%1$s истёк кровью",
+  "death.attack.skinwalker.bleed.player": "%1$s истёк кровью, убегая от %2$s",
+  "subtitles.skinwalker.entity.skinwalker.ambient": "Скинволкер хрипит во тьме",
+  "subtitles.skinwalker.entity.skinwalker.growl": "Скинволкер рычит",
+  "subtitles.skinwalker.entity.skinwalker.reveal": "Треск костей и искажённый вой",
+  "subtitles.skinwalker.entity.skinwalker.hurt": "Скинволкер визжит",
+  "subtitles.skinwalker.entity.skinwalker.death": "Скинволкер затихает",
+  "subtitles.skinwalker.entity.skinwalker.attack": "Удар когтями Скинволкера",
+  "subtitles.skinwalker.entity.skinwalker.pounce": "Скинволкер бросается на жертву",
+  "subtitles.skinwalker.entity.skinwalker.step": "Тяжёлая поступь когтей",
+  "subtitles.skinwalker.entity.skinwalker.disguise_twitch": "Тихий хруст шеи"
+}

@@ -46,4 +46,20 @@ jobs:
         run: |
           mkdir -p run
           echo "eula=true" > run/eula.txt
-          ./gradlew runGameTestServer --no-daemon
+          set +e
+          ./gradlew runGameTestServer --no-daemon > /tmp/gametest.log 2>&1
+          RC=$?
+          cat /tmp/gametest.log
+          if [ $RC -ne 0 ]; then
+            SUMMARY=$(grep -E "FAIL|Failed|Exception|Error|ERROR|Caused by|Missing|not found|required tests|passed" /tmp/gametest.log | tail -n 20 | tr '\n' ' | ' | cut -c1-1200)
+            if [ -n "$SUMMARY" ]; then
+              echo "::error title=GameTestSummary::$SUMMARY"
+            fi
+            TAIL=$(tail -n 25 /tmp/gametest.log | tr '\n' ' | ' | cut -c1-1200)
+            echo "::error title=GameTestTail::$TAIL"
+            if [ -d run/crash-reports ]; then
+              CR=$(head -n 35 $(ls -t run/crash-reports/*.txt | head -n 1) 2>/dev/null | tr '\n' ' | ' | cut -c1-1200)
+              echo "::error title=CrashReport::$CR"
+            fi
+          fi
+          exit $RC

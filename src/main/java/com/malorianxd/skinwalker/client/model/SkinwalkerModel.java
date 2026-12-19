@@ -425,28 +425,29 @@ public class SkinwalkerModel extends HierarchicalModel<SkinwalkerEntity> {
             applyPounceAnim(p);
         }
 
-        // --- 4. TRANSFORMATION / REVEAL STRETCH (0.35 -> 1.0 of reveal timer) ---
+        // --- 4. TRANSFORMATION / REVEAL STRETCH (0.42 -> 1.0 of 24-tick reveal) ---
         if (entity.getTransformTicks() > 0) {
             float rawProgress = entity.getTransformProgress(this.partialTick);
-            float emerge = Mth.clamp((rawProgress - 0.30F) / 0.70F, 0.0F, 1.0F);
+            float emerge = Mth.clamp((rawProgress - 0.42F) / 0.58F, 0.0F, 1.0F);
             float smooth = 1.0F - (1.0F - emerge) * (1.0F - emerge);
-            float shake = (1.0F - smooth) * 0.22F;
+            float convulse = (1.0F - smooth) * 0.28F;
 
-            // Rise straight up from hunched crumpled animal height to full 2.9-block horror!
-            this.hips.y = Mth.lerp(smooth, -6.5F, -20.5F);
-            this.torso.xRot = Mth.lerp(smooth, 1.25F, 0.18F) + Mth.sin(ageInTicks * 3.1F) * shake;
-            this.neck.xRot = Mth.lerp(smooth, 0.85F, 0.18F);
-            this.head.xRot = Mth.lerp(smooth, -0.35F, -0.82F) + Mth.cos(ageInTicks * 2.9F) * shake;
-            this.head.zRot += Mth.sin(ageInTicks * 4.1F) * shake;
+            // Rise convulsively from crouched animal silhouette straight up into full 2.9-block horror
+            this.hips.y = Mth.lerp(smooth, -6.0F, -20.5F);
+            this.torso.xRot = Mth.lerp(smooth, 1.28F, 0.18F) + Mth.sin(ageInTicks * 3.8F) * convulse;
+            this.torso.zRot += Mth.cos(ageInTicks * 4.5F) * convulse * 0.7F;
+            this.neck.xRot = Mth.lerp(smooth, 0.90F, 0.18F);
+            this.head.xRot = Mth.lerp(smooth, -0.35F, -0.82F) + Mth.cos(ageInTicks * 3.4F) * convulse;
+            this.head.zRot += Mth.sin(ageInTicks * 5.2F) * convulse;
 
             // Arms flare violently outward during roar
             this.rightUpperArm.xRot = Mth.lerp(smooth, -1.2F, -0.75F);
-            this.rightUpperArm.zRot = Mth.lerp(smooth, 0.15F, 0.92F);
+            this.rightUpperArm.zRot = Mth.lerp(smooth, 0.15F, 0.96F);
             this.leftUpperArm.xRot = Mth.lerp(smooth, -1.2F, -0.75F);
-            this.leftUpperArm.zRot = Mth.lerp(smooth, -0.15F, -0.92F);
+            this.leftUpperArm.zRot = Mth.lerp(smooth, -0.15F, -0.96F);
 
-            // Jaw ripped wide open in a howling crack
-            this.jaw.xRot = 0.88F + Mth.sin(ageInTicks * 2.5F) * 0.08F;
+            // Jaw ripped wide open in a tearing screech
+            this.jaw.xRot = 0.90F + Mth.sin(ageInTicks * 3.1F) * 0.09F;
         }
     }
 

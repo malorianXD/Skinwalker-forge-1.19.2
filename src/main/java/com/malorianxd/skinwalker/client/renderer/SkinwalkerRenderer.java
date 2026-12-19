@@ -55,7 +55,7 @@ public class SkinwalkerRenderer extends MobRenderer<SkinwalkerEntity, Skinwalker
     ) {
         boolean showAnimal = entity.isDisguised();
         float transformProgress = entity.getTransformProgress(partialTicks);
-        boolean transformingAnimalStage = !showAnimal && entity.getTransformTicks() > 0 && transformProgress < 0.30F;
+        boolean transformingAnimalStage = !showAnimal && entity.getTransformTicks() > 0 && transformProgress < 0.42F;
 
         if (showAnimal || transformingAnimalStage) {
             this.shadowRadius = 0.48F;
@@ -65,10 +65,11 @@ public class SkinwalkerRenderer extends MobRenderer<SkinwalkerEntity, Skinwalker
 
                 poseStack.pushPose();
                 if (transformingAnimalStage) {
-                    float t = Mth.clamp(transformProgress / 0.30F, 0.0F, 1.0F);
-                    float shake = (Mth.sin((entity.tickCount + partialTicks) * 5.2F)) * 0.14F * (0.4F + t);
+                    float t = Mth.clamp(transformProgress / 0.42F, 0.0F, 1.0F);
+                    float shake = Mth.sin((entity.tickCount + partialTicks) * 6.0F) * 0.16F * (0.45F + t);
+                    float verticalPulse = Mth.abs(Mth.cos((entity.tickCount + partialTicks) * 4.2F)) * 0.18F * t;
                     poseStack.translate(shake, 0.0D, -shake * 0.6D);
-                    poseStack.scale(1.0F - t * 0.28F, 1.0F + t * 1.45F, 1.0F - t * 0.28F);
+                    poseStack.scale(1.0F - t * 0.30F, 1.0F + t * 1.65F + verticalPulse, 1.0F - t * 0.30F);
                 }
                 renderDummy(dummy, entityYaw, partialTicks, poseStack, buffer, packedLight);
                 poseStack.popPose();
@@ -79,12 +80,14 @@ public class SkinwalkerRenderer extends MobRenderer<SkinwalkerEntity, Skinwalker
         this.shadowRadius = 0.85F;
         poseStack.pushPose();
         if (entity.getTransformTicks() > 0) {
-            float jitter = (1.0F - transformProgress) * 0.08F;
+            float jitter = (1.0F - transformProgress) * 0.11F;
+            float stretchY = Mth.lerp(Mth.clamp((transformProgress - 0.42F) / 0.58F, 0.0F, 1.0F), 0.72F, 1.0F);
             poseStack.translate(
-                    Mth.sin((entity.tickCount + partialTicks) * 6.0F) * jitter,
+                    Mth.sin((entity.tickCount + partialTicks) * 6.4F) * jitter,
                     0.0D,
-                    Mth.cos((entity.tickCount + partialTicks) * 5.4F) * jitter
+                    Mth.cos((entity.tickCount + partialTicks) * 5.8F) * jitter
             );
+            poseStack.scale(1.0F, stretchY, 1.0F);
         }
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
         poseStack.popPose();
@@ -125,14 +128,14 @@ public class SkinwalkerRenderer extends MobRenderer<SkinwalkerEntity, Skinwalker
             float transformProgress
     ) {
         float twitch = source.getTwitchAmount(partialTicks);
-        float snapSign = ((source.getId() + (source.tickCount / 20)) & 1) == 0 ? 1.0F : -1.0F;
-        float twitchYaw = twitch * 34.0F * snapSign;
-        float twitchPitch = twitch * -22.0F;
+        float snapSign = ((source.getId() + (source.tickCount / 16)) & 1) == 0 ? 1.0F : -1.0F;
+        float twitchYaw = twitch * 52.0F * snapSign;
+        float twitchPitch = twitch * -26.0F;
 
         if (transforming) {
-            float t = Mth.clamp(transformProgress / 0.30F, 0.0F, 1.0F);
-            twitchYaw += Mth.sin((source.tickCount + partialTicks) * 4.5F) * 42.0F * t;
-            twitchPitch += -35.0F * t;
+            float t = Mth.clamp(transformProgress / 0.42F, 0.0F, 1.0F);
+            twitchYaw += Mth.sin((source.tickCount + partialTicks) * 5.4F) * 56.0F * t;
+            twitchPitch += -40.0F * t;
         }
 
         dummy.setPos(source.getX(), source.getY(), source.getZ());

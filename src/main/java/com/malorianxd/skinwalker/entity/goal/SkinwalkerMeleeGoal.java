@@ -35,7 +35,7 @@ public class SkinwalkerMeleeGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (this.mob.isDisguised() || this.mob.getTransformTicks() > 0 || this.mob.isPouncing()) {
+        if (this.mob.isDisguised() || this.mob.isRetreating() || this.mob.getTransformTicks() > 0 || this.mob.isPouncing()) {
             return false;
         }
         LivingEntity target = this.mob.getTarget();
@@ -45,6 +45,7 @@ public class SkinwalkerMeleeGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         return !this.mob.isDisguised()
+                && !this.mob.isRetreating()
                 && this.mob.getTransformTicks() == 0
                 && !this.mob.isPouncing()
                 && this.mob.getTarget() != null

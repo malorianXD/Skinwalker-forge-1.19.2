@@ -7,6 +7,7 @@ import com.malorianxd.skinwalker.registry.ModEffects;
 import com.malorianxd.skinwalker.registry.ModEntities;
 import com.malorianxd.skinwalker.registry.ModItems;
 import com.malorianxd.skinwalker.registry.ModSounds;
+import com.malorianxd.skinwalker.spawn.SkinwalkerDirectorSpawner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -16,6 +17,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -49,7 +51,7 @@ public class SkinwalkerGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker", timeoutTicks = 40)
+    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker", timeoutTicks = 50)
     public static void disguiseAndRevealTransform(GameTestHelper helper) {
         SkinwalkerEntity entity = helper.spawnWithNoFreeWill(ModEntities.SKINWALKER.get(), CENTER);
         entity.setNoAi(true);
@@ -64,14 +66,16 @@ public class SkinwalkerGameTests {
         entity.reveal(null);
 
         check(helper, !entity.isDisguised(), "Skinwalker must leave disguise on reveal()");
+        check(helper, SkinwalkerEntity.TRANSFORM_DURATION == 24,
+                "Expected TRANSFORM_DURATION=24, got " + SkinwalkerEntity.TRANSFORM_DURATION);
         check(helper, entity.getTransformTicks() == SkinwalkerEntity.TRANSFORM_DURATION,
                 "Expected transformTicks=" + SkinwalkerEntity.TRANSFORM_DURATION + ", got " + entity.getTransformTicks());
         check(helper, Math.abs(entity.getBbHeight() - SkinwalkerEntity.TRUE_HEIGHT) < 0.01F,
                 "True form hitbox should restore immediately on reveal()");
 
-        helper.runAfterDelay(25, () -> {
+        helper.runAfterDelay(30, () -> {
             check(helper, entity.getTransformTicks() == 0,
-                    "Expected transformTicks to reach 0 after 25 ticks, got " + entity.getTransformTicks());
+                    "Expected transformTicks to reach 0 after 30 ticks, got " + entity.getTransformTicks());
             helper.succeed();
         });
     }
@@ -130,10 +134,74 @@ public class SkinwalkerGameTests {
         check(helper, ModItems.SKINWALKER_SPAWN_EGG.isPresent(), "SKINWALKER_SPAWN_EGG item missing");
         check(helper, ModEffects.BLEEDING.isPresent(), "BLEEDING effect missing");
         check(helper, ModSounds.SKINWALKER_REVEAL.isPresent(), "SKINWALKER_REVEAL sound missing");
+        check(helper, ModSounds.SKINWALKER_TRANSFORM.isPresent(), "SKINWALKER_TRANSFORM sound missing");
         check(helper, ModSounds.SKINWALKER_AMBIENT.isPresent(), "SKINWALKER_AMBIENT sound missing");
         check(helper, ModSounds.SKINWALKER_GROWL.isPresent(), "SKINWALKER_GROWL sound missing");
         check(helper, ModSounds.SKINWALKER_ATTACK.isPresent(), "SKINWALKER_ATTACK sound missing");
         check(helper, ModSounds.SKINWALKER_POUNCE.isPresent(), "SKINWALKER_POUNCE sound missing");
+        check(helper, ModSounds.SKINWALKER_DISGUISE_TWITCH.isPresent(), "SKINWALKER_DISGUISE_TWITCH sound missing");
+        check(helper, ModSounds.SKINWALKER_MIMIC_WOLF.isPresent(), "SKINWALKER_MIMIC_WOLF sound missing");
+        check(helper, ModSounds.SKINWALKER_MIMIC_SHEEP.isPresent(), "SKINWALKER_MIMIC_SHEEP sound missing");
+        check(helper, ModSounds.SKINWALKER_MIMIC_COW.isPresent(), "SKINWALKER_MIMIC_COW sound missing");
+        check(helper, ModSounds.SKINWALKER_MIMIC_FOX.isPresent(), "SKINWALKER_MIMIC_FOX sound missing");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker")
+    public static void mimicSoundsAndRetreatAntiCamping(GameTestHelper helper) {
+        SkinwalkerEntity entity = helper.spawnWithNoFreeWill(ModEntities.SKINWALKER.get(), CENTER);
+        entity.setNoAi(true);
+
+        entity.setDisguiseType(DisguiseType.WOLF);
+        check(helper, entity.getMimicSound() == ModSounds.SKINWALKER_MIMIC_WOLF.get(), "Wolf mimic mismatch");
+        entity.setDisguiseType(DisguiseType.SHEEP);
+        check(helper, entity.getMimicSound() == ModSounds.SKINWALKER_MIMIC_SHEEP.get(), "Sheep mimic mismatch");
+        entity.setDisguiseType(DisguiseType.COW);
+        check(helper, entity.getMimicSound() == ModSounds.SKINWALKER_MIMIC_COW.get(), "Cow mimic mismatch");
+        entity.setDisguiseType(DisguiseType.FOX);
+        check(helper, entity.getMimicSound() == ModSounds.SKINWALKER_MIMIC_FOX.get(), "Fox mimic mismatch");
+
+        entity.setDisguised(true);
+        entity.startRetreatAfterKill(null);
+        check(helper, entity.isRetreating(), "Skinwalker should enter retreating state after kill");
+        check(helper, !entity.isDisguised(), "Retreating Skinwalker should leave disguise");
+        check(helper, entity.getRetreatTicks() == SkinwalkerEntity.RETREAT_DURATION_TICKS,
+                "Expected retreatTicks=600, got " + entity.getRetreatTicks());
+        check(helper, entity.getTarget() == null, "Retreating Skinwalker must drop target");
+
+        // Verify RetreatTicks persists through NBT and triggers discard() when timer expires
+        CompoundTag tag = new CompoundTag();
+        entity.addAdditionalSaveData(tag);
+        check(helper, tag.getInt("RetreatTicks") == SkinwalkerEntity.RETREAT_DURATION_TICKS,
+                "RetreatTicks should persist in NBT");
+
+        tag.putInt("RetreatTicks", 2);
+        entity.readAdditionalSaveData(tag);
+        helper.runAfterDelay(5, () -> {
+            check(helper, entity.isRemoved(), "Skinwalker should discard() once anti-camping retreat timer reaches 0");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker")
+    public static void directorSpawnerBiomesAndTimeBias(GameTestHelper helper) {
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.FOREST), "FOREST missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.TAIGA), "TAIGA missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.DARK_FOREST), "DARK_FOREST missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.OLD_GROWTH_PINE_TAIGA), "OLD_GROWTH_PINE_TAIGA missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.BIRCH_FOREST), "BIRCH_FOREST missing");
+        check(helper, !SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.DESERT), "DESERT should not be preferred");
+
+        float middayClear = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(6000L, false);
+        float middayRain = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(6000L, true);
+        float dusk = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(12500L, false);
+        float night = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(18000L, false);
+        float nightStorm = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(18000L, true);
+
+        check(helper, dusk > middayClear, "Dusk should spawn more often than clear midday");
+        check(helper, night > dusk, "Night should spawn more often than dusk");
+        check(helper, middayRain > middayClear, "Rain/fog should boost daytime spawn chance");
+        check(helper, nightStorm >= night, "Stormy night should stay at or above clear night chance");
         helper.succeed();
     }
 }

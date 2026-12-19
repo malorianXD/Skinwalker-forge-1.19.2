@@ -31,7 +31,7 @@ public class SkinwalkerPounceGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (this.mob.isDisguised() || this.mob.getTransformTicks() > 0 || this.mob.getPounceCooldown() > 0) {
+        if (this.mob.isDisguised() || this.mob.isRetreating() || this.mob.getTransformTicks() > 0 || this.mob.getPounceCooldown() > 0) {
             return false;
         }
         if (!this.mob.isOnGround() || this.mob.getAttackType() != SkinwalkerAttackType.NONE) {
@@ -48,6 +48,7 @@ public class SkinwalkerPounceGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         return !this.mob.isDisguised()
+                && !this.mob.isRetreating()
                 && this.mob.getTransformTicks() == 0
                 && this.target != null
                 && this.target.isAlive()

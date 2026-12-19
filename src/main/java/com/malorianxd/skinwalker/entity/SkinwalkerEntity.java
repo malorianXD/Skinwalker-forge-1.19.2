@@ -3,6 +3,7 @@ package com.malorianxd.skinwalker.entity;
 import com.malorianxd.skinwalker.entity.goal.SkinwalkerDisguiseGoal;
 import com.malorianxd.skinwalker.entity.goal.SkinwalkerMeleeGoal;
 import com.malorianxd.skinwalker.entity.goal.SkinwalkerPounceGoal;
+import com.malorianxd.skinwalker.entity.goal.SkinwalkerRetreatGoal;
 import com.malorianxd.skinwalker.registry.ModEffects;
 import com.malorianxd.skinwalker.registry.ModSounds;
 import net.minecraft.core.BlockPos;
@@ -45,6 +46,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,7 +58,8 @@ public class SkinwalkerEntity extends Monster {
     public static final EntityDimensions TRUE_DIMENSIONS = EntityDimensions.scalable(TRUE_WIDTH, TRUE_HEIGHT);
     public static final EntityDimensions DISGUISED_DIMENSIONS = EntityDimensions.scalable(0.75F, 0.95F);
 
-    public static final int TRANSFORM_DURATION = 20;
+    public static final int TRANSFORM_DURATION = 24; // 1.2 seconds convulsive stretch
+    public static final int RETREAT_DURATION_TICKS = 600; // 30 seconds anti-camping retreat
     public static final int CLAW_SWIPE_DURATION = 14;
     public static final int POUNCE_WINDUP_TICKS = 8;
     public static final int POUNCE_DURATION = 24;
@@ -90,10 +93,15 @@ public class SkinwalkerEntity extends Monster {
             SynchedEntityData.defineId(SkinwalkerEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_DISGUISE_TWITCH =
             SynchedEntityData.defineId(SkinwalkerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_IS_RETREATING =
+            SynchedEntityData.defineId(SkinwalkerEntity.class, EntityDataSerializers.BOOLEAN);
 
     private int stareTicks = 0;
     private int pounceCooldown = 40;
     private int roarTicks = 0;
+    private int retreatTicks = -1;
+    @Nullable
+    private Vec3 retreatOrigin = null;
     private boolean hasPendingRevealFlag = false;
 
     // Client-side interpolation state
@@ -147,18 +155,21 @@ public class SkinwalkerEntity extends Monster {
         this.entityData.define(DATA_IS_POUNCING, false);
         this.entityData.define(DATA_IS_ROARING, false);
         this.entityData.define(DATA_DISGUISE_TWITCH, 0);
+        this.entityData.define(DATA_IS_RETREATING, false);
     }
 
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new SkinwalkerDisguiseGoal(this));
-        this.goalSelector.addGoal(2, new SkinwalkerPounceGoal(this));
-        this.goalSelector.addGoal(3, new SkinwalkerMeleeGoal(this, 1.15D));
+        this.goalSelector.addGoal(1, new SkinwalkerRetreatGoal(this));
+        this.goalSelector.addGoal(2, new SkinwalkerDisguiseGoal(this));
+        this.goalSelector.addGoal(3, new SkinwalkerPounceGoal(this));
+        this.goalSelector.addGoal(4, new SkinwalkerMeleeGoal(this, 1.15D));
         this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.58D) {
             @Override
             public boolean canUse() {
                 return !SkinwalkerEntity.this.isDisguised()
+                        && !SkinwalkerEntity.this.isRetreating()
                         && SkinwalkerEntity.this.getTransformTicks() == 0
                         && super.canUse();
             }
@@ -166,30 +177,46 @@ public class SkinwalkerEntity extends Monster {
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 24.0F) {
             @Override
             public boolean canUse() {
-                return SkinwalkerEntity.this.getTransformTicks() == 0 && super.canUse();
+                return !SkinwalkerEntity.this.isRetreating()
+                        && SkinwalkerEntity.this.getTransformTicks() == 0
+                        && super.canUse();
             }
         });
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this) {
             @Override
             public boolean canUse() {
                 return !SkinwalkerEntity.this.isDisguised()
+                        && !SkinwalkerEntity.this.isRetreating()
                         && SkinwalkerEntity.this.getTransformTicks() == 0
                         && super.canUse();
             }
         });
 
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(1, new HurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                return !SkinwalkerEntity.this.isRetreating() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return !SkinwalkerEntity.this.isRetreating() && super.canContinueToUse();
+            }
+        });
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true) {
             @Override
             public boolean canUse() {
                 return !SkinwalkerEntity.this.isDisguised()
+                        && !SkinwalkerEntity.this.isRetreating()
                         && SkinwalkerEntity.this.getTransformTicks() == 0
                         && super.canUse();
             }
 
             @Override
             public boolean canContinueToUse() {
-                return !SkinwalkerEntity.this.isDisguised() && super.canContinueToUse();
+                return !SkinwalkerEntity.this.isDisguised()
+                        && !SkinwalkerEntity.this.isRetreating()
+                        && super.canContinueToUse();
             }
         });
     }
@@ -296,12 +323,45 @@ public class SkinwalkerEntity extends Monster {
             }
         }
 
+        if (this.retreatTicks > 0) {
+            this.retreatTicks--;
+            this.setTarget(null);
+            if (this.retreatTicks <= 80 && this.level instanceof ServerLevel serverLevel && this.retreatTicks % 4 == 0) {
+                serverLevel.sendParticles(
+                        ParticleTypes.LARGE_SMOKE,
+                        this.getX(), this.getY() + 1.2D, this.getZ(),
+                        4, 0.55D, 0.85D, 0.55D, 0.02D
+                );
+                serverLevel.sendParticles(
+                        ParticleTypes.ASH,
+                        this.getX(), this.getY() + 1.3D, this.getZ(),
+                        6, 0.65D, 0.9D, 0.65D, 0.03D
+                );
+            }
+            if (this.retreatTicks == 0) {
+                if (this.level instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(
+                            ParticleTypes.LARGE_SMOKE,
+                            this.getX(), this.getY() + 1.3D, this.getZ(),
+                            24, 0.7D, 1.0D, 0.7D, 0.04D
+                    );
+                    serverLevel.sendParticles(
+                            ParticleTypes.ASH,
+                            this.getX(), this.getY() + 1.4D, this.getZ(),
+                            28, 0.8D, 1.1D, 0.8D, 0.05D
+                    );
+                }
+                this.discard();
+                return;
+            }
+        }
+
         int tTicks = this.getTransformTicks();
         if (tTicks > 0) {
             this.getNavigation().stop();
             this.setDeltaMovement(this.getDeltaMovement().multiply(0.2D, 1.0D, 0.2D));
             this.entityData.set(DATA_TRANSFORM_TICKS, tTicks - 1);
-            if (tTicks == 15 || tTicks == 10 || tTicks == 5) {
+            if (tTicks % 4 == 0) {
                 spawnBoneCrackBurst(10);
             }
             if (tTicks == 1) {
@@ -322,11 +382,24 @@ public class SkinwalkerEntity extends Monster {
     }
 
     private void tickClientParticles() {
-        if (this.getTransformTicks() > 0 && this.random.nextFloat() < 0.7F) {
+        if (this.getTransformTicks() > 0) {
+            for (int i = 0; i < 2; i++) {
+                double px = this.getX() + (this.random.nextDouble() - 0.5D) * 1.0D;
+                double py = this.getY() + this.random.nextDouble() * 2.6D;
+                double pz = this.getZ() + (this.random.nextDouble() - 0.5D) * 1.0D;
+                this.level.addParticle(ParticleTypes.ASH, px, py, pz, 0.0D, 0.05D, 0.0D);
+            }
+            if (this.random.nextFloat() < 0.85F) {
+                double px = this.getX() + (this.random.nextDouble() - 0.5D) * 0.9D;
+                double py = this.getY() + 0.3D + this.random.nextDouble() * 2.1D;
+                double pz = this.getZ() + (this.random.nextDouble() - 0.5D) * 0.9D;
+                this.level.addParticle(ParticleTypes.LARGE_SMOKE, px, py, pz, 0.0D, 0.03D, 0.0D);
+            }
+        } else if (this.isRetreating() && this.random.nextFloat() < 0.35F) {
             double px = this.getX() + (this.random.nextDouble() - 0.5D) * 0.9D;
-            double py = this.getY() + this.random.nextDouble() * 2.4D;
+            double py = this.getY() + 0.4D + this.random.nextDouble() * 1.8D;
             double pz = this.getZ() + (this.random.nextDouble() - 0.5D) * 0.9D;
-            this.level.addParticle(ParticleTypes.ASH, px, py, pz, 0.0D, 0.04D, 0.0D);
+            this.level.addParticle(ParticleTypes.LARGE_SMOKE, px, py, pz, 0.0D, 0.02D, 0.0D);
         } else if (!this.isDisguised() && this.random.nextFloat() < 0.08F) {
             double px = this.getX() + (this.random.nextDouble() - 0.5D) * 0.8D;
             double py = this.getY() + 0.5D + this.random.nextDouble() * 1.9D;
@@ -382,24 +455,67 @@ public class SkinwalkerEntity extends Monster {
                     this.getX(),
                     this.getY() + 1.4D,
                     this.getZ(),
-                    ModSounds.SKINWALKER_REVEAL.get(),
+                    ModSounds.SKINWALKER_TRANSFORM.get(),
                     SoundSource.HOSTILE,
                     1.6F,
-                    0.92F + this.random.nextFloat() * 0.16F
+                    0.94F + this.random.nextFloat() * 0.12F
             );
             spawnBoneCrackBurst(28);
             if (this.level instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(
-                        ParticleTypes.SOUL,
+                        ParticleTypes.LARGE_SMOKE,
                         this.getX(), this.getY() + 1.2D, this.getZ(),
-                        12, 0.45D, 0.7D, 0.45D, 0.04D
+                        22, 0.55D, 0.85D, 0.55D, 0.03D
+                );
+                serverLevel.sendParticles(
+                        ParticleTypes.ASH,
+                        this.getX(), this.getY() + 1.4D, this.getZ(),
+                        26, 0.60D, 0.90D, 0.60D, 0.04D
                 );
                 serverLevel.sendParticles(
                         ParticleTypes.CRIMSON_SPORE,
                         this.getX(), this.getY() + 1.4D, this.getZ(),
-                        16, 0.45D, 0.65D, 0.45D, 0.03D
+                        14, 0.45D, 0.65D, 0.45D, 0.03D
                 );
             }
+        }
+    }
+
+    /**
+     * Anti-camping mechanic: after killing a player, break off from the death site,
+     * sprint into forest cover for 30 seconds (600 ticks), and dissolve into fog (discard()).
+     */
+    public void startRetreatAfterKill(@Nullable LivingEntity victim) {
+        if (this.isRetreating()) {
+            return;
+        }
+        this.retreatTicks = RETREAT_DURATION_TICKS;
+        this.retreatOrigin = victim != null ? victim.position() : this.position();
+        this.entityData.set(DATA_IS_RETREATING, true);
+        if (this.isDisguised()) {
+            this.setDisguised(false);
+        }
+        this.setTarget(null);
+        this.setAggressive(false);
+        this.setQuadruped(true);
+        this.setPouncing(false);
+        if (!this.level.isClientSide) {
+            this.playSound(ModSounds.SKINWALKER_AMBIENT.get(), 1.25F, 0.88F + this.random.nextFloat() * 0.16F);
+        }
+    }
+
+    public SoundEvent getMimicSound() {
+        return switch (this.getDisguiseType()) {
+            case WOLF -> ModSounds.SKINWALKER_MIMIC_WOLF.get();
+            case SHEEP -> ModSounds.SKINWALKER_MIMIC_SHEEP.get();
+            case COW -> ModSounds.SKINWALKER_MIMIC_COW.get();
+            case FOX -> ModSounds.SKINWALKER_MIMIC_FOX.get();
+        };
+    }
+
+    public void playDisguiseMimicSound() {
+        if (!this.level.isClientSide && this.isDisguised()) {
+            this.playSound(getMimicSound(), 0.92F, 0.90F + this.random.nextFloat() * 0.18F);
         }
     }
 
@@ -413,7 +529,12 @@ public class SkinwalkerEntity extends Monster {
             serverLevel.sendParticles(
                     ParticleTypes.ASH,
                     this.getX(), this.getY() + 1.5D, this.getZ(),
-                    count / 2, 0.5D, 0.8D, 0.5D, 0.05D
+                    Math.max(4, count / 2), 0.55D, 0.85D, 0.55D, 0.05D
+            );
+            serverLevel.sendParticles(
+                    ParticleTypes.LARGE_SMOKE,
+                    this.getX(), this.getY() + 1.2D, this.getZ(),
+                    Math.max(3, count / 2), 0.5D, 0.75D, 0.5D, 0.02D
             );
         }
     }
@@ -546,6 +667,7 @@ public class SkinwalkerEntity extends Monster {
         tag.putInt("TransformTicks", this.getTransformTicks());
         tag.putInt("PounceCooldown", this.pounceCooldown);
         tag.putInt("StareTicks", this.stareTicks);
+        tag.putInt("RetreatTicks", this.retreatTicks);
     }
 
     @Override
@@ -562,6 +684,10 @@ public class SkinwalkerEntity extends Monster {
         }
         this.pounceCooldown = tag.getInt("PounceCooldown");
         this.stareTicks = tag.getInt("StareTicks");
+        if (tag.contains("RetreatTicks")) {
+            this.retreatTicks = tag.getInt("RetreatTicks");
+            this.entityData.set(DATA_IS_RETREATING, this.retreatTicks > 0);
+        }
         this.hasPendingRevealFlag = true;
     }
 
@@ -634,6 +760,19 @@ public class SkinwalkerEntity extends Monster {
 
     public void setStareTicks(int ticks) {
         this.stareTicks = ticks;
+    }
+
+    public boolean isRetreating() {
+        return this.entityData.get(DATA_IS_RETREATING);
+    }
+
+    public int getRetreatTicks() {
+        return this.retreatTicks;
+    }
+
+    @Nullable
+    public Vec3 getRetreatOrigin() {
+        return this.retreatOrigin;
     }
 
     // --- Client animation interpolation helpers ---

@@ -16,11 +16,12 @@ import java.util.List;
  * - Calls reveal() if a survival/adventure player enters 8 blocks OR stares directly at it for > 3 seconds.
  */
 public class SkinwalkerDisguiseGoal extends Goal {
-    private static final double STARE_RANGE = 28.0D;
+    private static final double STARE_RANGE = 24.0D;
     private static final double STARE_DOT_THRESHOLD = 0.945D;
 
     private final SkinwalkerEntity mob;
-    private int nextTwitchDelay = 55;
+    private int nextTwitchDelay = 50;
+    private int nextMimicDelay = 95;
 
     public SkinwalkerDisguiseGoal(SkinwalkerEntity mob) {
         this.mob = mob;
@@ -29,19 +30,20 @@ public class SkinwalkerDisguiseGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return this.mob.isDisguised();
+        return this.mob.isDisguised() && !this.mob.isRetreating();
     }
 
     @Override
     public boolean canContinueToUse() {
-        return this.mob.isDisguised();
+        return this.mob.isDisguised() && !this.mob.isRetreating();
     }
 
     @Override
     public void start() {
         this.mob.getNavigation().stop();
         this.mob.setTarget(null);
-        this.nextTwitchDelay = 40 + this.mob.getRandom().nextInt(60);
+        this.nextTwitchDelay = 40 + this.mob.getRandom().nextInt(55);
+        this.nextMimicDelay = 80 + this.mob.getRandom().nextInt(100);
     }
 
     @Override
@@ -82,15 +84,16 @@ public class SkinwalkerDisguiseGoal extends Goal {
         }
 
         if (closest != null) {
-            this.mob.getLookControl().setLookAt(closest, 16.0F, 18.0F);
+            this.mob.getLookControl().setLookAt(closest, 40.0F, 40.0F);
         }
 
         if (anyoneStaring) {
             int ticks = this.mob.getStareTicks() + 1;
             this.mob.setStareTicks(ticks);
-            // Twitch nervously if stared at halfway through
+            // Twitch nervously & let out a broken mimic cry halfway through being stared at
             if (ticks == 30) {
                 this.mob.triggerDisguiseTwitch();
+                this.mob.playDisguiseMimicSound();
             }
             if (ticks >= SkinwalkerEntity.REVEAL_STARE_TICKS) {
                 this.mob.reveal(staringPlayer);
@@ -100,10 +103,17 @@ public class SkinwalkerDisguiseGoal extends Goal {
             this.mob.setStareTicks(Math.max(0, this.mob.getStareTicks() - 2));
         }
 
-        // Occasional unnatural head twitch even while unprovoked
+        // Occasional unnatural neck snap even while unprovoked
         if (--this.nextTwitchDelay <= 0) {
             this.mob.triggerDisguiseTwitch();
-            this.nextTwitchDelay = 55 + this.mob.getRandom().nextInt(95);
+            this.nextTwitchDelay = 50 + this.mob.getRandom().nextInt(80);
+        }
+
+        // Every few seconds emit a broken/warped animal call betraying its inhuman nature
+        if (--this.nextMimicDelay <= 0) {
+            this.mob.playDisguiseMimicSound();
+            this.mob.triggerDisguiseTwitch();
+            this.nextMimicDelay = 90 + this.mob.getRandom().nextInt(110);
         }
     }
 

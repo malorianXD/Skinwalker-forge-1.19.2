@@ -20,6 +20,39 @@
       { "name": "skinwalker:entity/skinwalker/reveal_2", "volume": 1.0, "attenuation_distance": 32 }
     ]
   },
+  "entity.skinwalker.transform": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.transform",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/reveal_1", "volume": 1.0, "attenuation_distance": 32 },
+      { "name": "skinwalker:entity/skinwalker/reveal_2", "volume": 1.0, "attenuation_distance": 32 }
+    ]
+  },
+  "entity.skinwalker.mimic_wolf": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.mimic_wolf",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/mimic_wolf_1", "volume": 0.9, "attenuation_distance": 24 },
+      { "name": "skinwalker:entity/skinwalker/mimic_wolf_2", "volume": 0.9, "attenuation_distance": 24 }
+    ]
+  },
+  "entity.skinwalker.mimic_sheep": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.mimic_sheep",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/mimic_sheep_1", "volume": 0.9, "attenuation_distance": 24 },
+      { "name": "skinwalker:entity/skinwalker/mimic_sheep_2", "volume": 0.9, "attenuation_distance": 24 }
+    ]
+  },
+  "entity.skinwalker.mimic_cow": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.mimic_cow",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/mimic_cow_1", "volume": 0.95, "attenuation_distance": 24 }
+    ]
+  },
+  "entity.skinwalker.mimic_fox": {
+    "subtitle": "subtitles.skinwalker.entity.skinwalker.mimic_fox",
+    "sounds": [
+      { "name": "skinwalker:entity/skinwalker/mimic_fox_1", "volume": 0.9, "attenuation_distance": 24 }
+    ]
+  },
   "entity.skinwalker.hurt": {
     "subtitle": "subtitles.skinwalker.entity.skinwalker.hurt",
     "sounds": [

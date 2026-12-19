@@ -22,7 +22,7 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(SkinwalkerMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class SkinwalkerGameTests {
-    private static final String EMPTY_TEMPLATE = "skinwalker:empty";
+    private static final String EMPTY_TEMPLATE = "empty";
     private static final BlockPos CENTER = new BlockPos(3, 1, 3);
 
     private static void check(GameTestHelper helper, boolean condition, String message) {

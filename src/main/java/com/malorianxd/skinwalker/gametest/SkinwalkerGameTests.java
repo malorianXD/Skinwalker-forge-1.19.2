@@ -192,7 +192,20 @@ public class SkinwalkerGameTests {
         check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.DARK_FOREST), "DARK_FOREST missing");
         check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.OLD_GROWTH_PINE_TAIGA), "OLD_GROWTH_PINE_TAIGA missing");
         check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.BIRCH_FOREST), "BIRCH_FOREST missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.PLAINS), "PLAINS missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.SUNFLOWER_PLAINS), "SUNFLOWER_PLAINS missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.MEADOW), "MEADOW missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.SWAMP), "SWAMP missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.MANGROVE_SWAMP), "MANGROVE_SWAMP missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.RIVER), "RIVER missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.GROVE), "GROVE missing");
+        check(helper, SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.SAVANNA), "SAVANNA missing");
         check(helper, !SkinwalkerDirectorSpawner.isPreferredBiomeKey(Biomes.DESERT), "DESERT should not be preferred");
+
+        check(helper, Math.abs(SkinwalkerDirectorSpawner.MIN_SPAWN_DIST - 16.0D) < 0.001D,
+                "Expected MIN_SPAWN_DIST=16.0, got " + SkinwalkerDirectorSpawner.MIN_SPAWN_DIST);
+        check(helper, Math.abs(SkinwalkerDirectorSpawner.MAX_SPAWN_DIST - 32.0D) < 0.001D,
+                "Expected MAX_SPAWN_DIST=32.0, got " + SkinwalkerDirectorSpawner.MAX_SPAWN_DIST);
 
         float middayClear = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(6000L, false);
         float middayRain = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(6000L, true);
@@ -200,10 +213,24 @@ public class SkinwalkerGameTests {
         float night = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(18000L, false);
         float nightStorm = SkinwalkerDirectorSpawner.computeSpawnChanceForTime(18000L, true);
 
+        check(helper, Math.abs(middayClear - 0.15F) < 0.001F,
+                "Expected clear daytime spawn chance 0.15F, got " + middayClear);
         check(helper, dusk > middayClear, "Dusk should spawn more often than clear midday");
         check(helper, night > dusk, "Night should spawn more often than dusk");
         check(helper, middayRain > middayClear, "Rain/fog should boost daytime spawn chance");
         check(helper, nightStorm >= night, "Stormy night should stay at or above clear night chance");
+
+        SkinwalkerEntity entity = helper.spawnWithNoFreeWill(ModEntities.SKINWALKER.get(), CENTER);
+        entity.setNoAi(true);
+        entity.setDisguised(true);
+        entity.setTarget(null);
+        check(helper, !SkinwalkerDirectorSpawner.shouldCleanupLostMob(entity, 50.0D * 50.0D),
+                "Should not cleanup disguised mob within 54 blocks");
+        check(helper, SkinwalkerDirectorSpawner.shouldCleanupLostMob(entity, 55.0D * 55.0D),
+                "Should cleanup lost disguised mob beyond 54 blocks");
+        entity.setDisguised(false);
+        check(helper, !SkinwalkerDirectorSpawner.shouldCleanupLostMob(entity, 80.0D * 80.0D),
+                "Should not cleanup revealed true-form mob");
         helper.succeed();
     }
 

@@ -38,17 +38,21 @@ import java.util.Set;
 
 /**
  * Atmospheric director spawner & multiplayer anti-camping lifecycle hook:
- * - Spawns disguised Skinwalkers in FOREST, TAIGA, DARK_FOREST, OLD_GROWTH_PINE_TAIGA,
- *   and BIRCH_FOREST (plus close variants), heavily favoring dusk, night, rain, and fog.
- * - Always spawns 20 - 40 blocks away from the player and outside direct line of sight.
+ * - Spawns disguised Skinwalkers in forests, taigas, plains, meadows, swamps, rivers,
+ *   groves, and savannas (checked at spawn position so mobs can emerge from nearby woods),
+ *   favoring dusk, night, rain, and fog with a 0.15F daytime chance.
+ * - Spawns 16 - 32 blocks away from the player and outside direct line of sight.
+ * - Discards lost disguised mobs farther than 54 blocks from any player to avoid cap=1 stalls.
  * - Triggers Skinwalker's 30-second anti-camping retreat when it kills a player
  *   (directly or via Bleeding effect).
  */
 @Mod.EventBusSubscriber(modid = SkinwalkerMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class SkinwalkerDirectorSpawner {
     public static final int CHECK_INTERVAL_TICKS = 100; // Every 5 seconds
-    public static final double MIN_SPAWN_DIST = 20.0D;
-    public static final double MAX_SPAWN_DIST = 40.0D;
+    public static final double MIN_SPAWN_DIST = 16.0D;
+    public static final double MAX_SPAWN_DIST = 32.0D;
+    public static final double LOST_DISGUISED_CLEANUP_DIST = 54.0D;
+    private static final double LOST_DISGUISED_CLEANUP_DIST_SQR = LOST_DISGUISED_CLEANUP_DIST * LOST_DISGUISED_CLEANUP_DIST;
     private static final int MIN_COOLDOWN_TICKS = 1200; // 60 seconds
     private static final int MAX_EXTRA_COOLDOWN_TICKS = 2400; // up to 180 seconds total
     private static final double VIEW_CONE_DOT_THRESHOLD = 0.35D;
@@ -64,7 +68,15 @@ public final class SkinwalkerDirectorSpawner {
             Biomes.OLD_GROWTH_SPRUCE_TAIGA,
             Biomes.SNOWY_TAIGA,
             Biomes.FLOWER_FOREST,
-            Biomes.WINDSWEPT_FOREST
+            Biomes.WINDSWEPT_FOREST,
+            Biomes.PLAINS,
+            Biomes.SUNFLOWER_PLAINS,
+            Biomes.MEADOW,
+            Biomes.SWAMP,
+            Biomes.MANGROVE_SWAMP,
+            Biomes.RIVER,
+            Biomes.GROVE,
+            Biomes.SAVANNA
     );
 
     private static final Map<ResourceKey<Level>, Long> NEXT_SPAWN_TIME = new HashMap<>();
@@ -92,12 +104,22 @@ public final class SkinwalkerDirectorSpawner {
         } else if ((tod >= 11500L && tod < 13500L) || tod >= 22500L) {
             chance = 0.35F; // Dusk / dawn twilight
         } else {
-            chance = 0.04F; // Rare clear daytime sighting
+            chance = 0.15F; // Daytime sighting (best for uncanny animal disguise)
         }
         if (isRainingOrThundering) {
             chance = Math.min(0.65F, chance + 0.35F); // Fog / storm boost
         }
         return chance;
+    }
+
+    /**
+     * Returns true when a disguised, idle Skinwalker has been left farther than 54 blocks
+     * from every alive player and should be discarded to avoid stalling the spawn cap.
+     */
+    public static boolean shouldCleanupLostMob(SkinwalkerEntity sw, double nearestPlayerDistSqr) {
+        return sw.isDisguised()
+                && sw.getTarget() == null
+                && nearestPlayerDistSqr > LOST_DISGUISED_CLEANUP_DIST_SQR;
     }
 
     @SubscribeEvent
@@ -126,9 +148,7 @@ public final class SkinwalkerDirectorSpawner {
         List<ServerPlayer> candidates = new ArrayList<>();
         for (ServerPlayer player : serverLevel.players()) {
             if (player.isAlive() && !player.isSpectator() && !player.isCreative()) {
-                if (isPreferredBiome(serverLevel.getBiome(player.blockPosition()))) {
-                    candidates.add(player);
-                }
+                candidates.add(player);
             }
         }
         if (candidates.isEmpty()) {
@@ -144,8 +164,29 @@ public final class SkinwalkerDirectorSpawner {
             return;
         }
 
+        // Clean up lost disguised mobs far from players before checking the active cap
+        List<SkinwalkerEntity> aliveSkinwalkers = new ArrayList<>(
+                serverLevel.getEntities(ModEntities.SKINWALKER.get(), Entity::isAlive)
+        );
+        int activeCount = 0;
+        for (SkinwalkerEntity sw : aliveSkinwalkers) {
+            double nearestDistSqr = Double.MAX_VALUE;
+            for (ServerPlayer player : serverLevel.players()) {
+                if (player.isAlive() && !player.isSpectator()) {
+                    double dSqr = sw.distanceToSqr(player);
+                    if (dSqr < nearestDistSqr) {
+                        nearestDistSqr = dSqr;
+                    }
+                }
+            }
+            if (shouldCleanupLostMob(sw, nearestDistSqr)) {
+                sw.discard();
+            } else {
+                activeCount++;
+            }
+        }
+
         // Multiplayer cap: up to 1 per player nearby, maximum 3 active in Overworld
-        int activeCount = serverLevel.getEntities(ModEntities.SKINWALKER.get(), Entity::isAlive).size();
         int cap = Math.max(1, Math.min(3, candidates.size()));
         if (activeCount >= cap) {
             return;
@@ -232,11 +273,13 @@ public final class SkinwalkerDirectorSpawner {
             if (!below.isSolidRender(level, spawnPos.below()) || !below.getFluidState().isEmpty()) {
                 continue;
             }
-            if (!level.isEmptyBlock(spawnPos) || !level.isEmptyBlock(spawnPos.above()) || !level.isEmptyBlock(spawnPos.above(2))) {
+            boolean passable = level.getBlockState(spawnPos).getCollisionShape(level, spawnPos).isEmpty()
+                    && level.getBlockState(spawnPos.above()).getCollisionShape(level, spawnPos.above()).isEmpty();
+            if (!passable) {
                 continue;
             }
 
-            // Ensure no other survival player is within 20 blocks or looking directly at the spot
+            // Ensure no other survival player is within MIN_SPAWN_DIST blocks or looking directly at the spot
             boolean validForAllPlayers = true;
             for (ServerPlayer player : level.players()) {
                 if (!player.isAlive() || player.isSpectator()) {

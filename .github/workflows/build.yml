@@ -33,20 +33,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build & reobfuscate mod JAR
-        run: |
-          set +e
-          ./gradlew build --no-daemon > /tmp/build.log 2>&1
-          RC=$?
-          cat /tmp/build.log
-          if [ $RC -ne 0 ]; then
-            ERRS=$(grep -E "error:|symbol:|location:|FAILURE:|What went wrong" -A 1 /tmp/build.log | head -n 40 | tr '\n' ' | ' | cut -c1-1200)
-            if [ -n "$ERRS" ]; then
-              echo "::error title=BuildErrors::$ERRS"
-            fi
-            TAIL=$(tail -n 25 /tmp/build.log | tr '\n' ' | ' | cut -c1-1200)
-            echo "::error title=BuildTail::$TAIL"
-          fi
-          exit $RC
+        run: ./gradlew build --no-daemon
 
       - name: Upload mod JAR artifact
         uses: actions/upload-artifact@v4

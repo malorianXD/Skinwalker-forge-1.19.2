@@ -1,8 +1,6 @@
 package com.malorianxd.skinwalker;
 
 import com.malorianxd.skinwalker.entity.SkinwalkerEntity;
-import com.malorianxd.skinwalker.network.ModNetwork;
-import com.malorianxd.skinwalker.registry.ModBlocks;
 import com.malorianxd.skinwalker.registry.ModEffects;
 import com.malorianxd.skinwalker.registry.ModEntities;
 import com.malorianxd.skinwalker.registry.ModItems;
@@ -13,7 +11,6 @@ import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 @Mod(SkinwalkerMod.MOD_ID)
@@ -26,16 +23,10 @@ public class SkinwalkerMod {
         ModSounds.SOUND_EVENTS.register(modEventBus);
         ModEffects.MOB_EFFECTS.register(modEventBus);
         ModEntities.ENTITY_TYPES.register(modEventBus);
-        ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
 
-        modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::registerAttributes);
         modEventBus.addListener(this::registerSpawnPlacements);
-    }
-
-    private void commonSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(ModNetwork::register);
     }
 
     private void registerAttributes(EntityAttributeCreationEvent event) {

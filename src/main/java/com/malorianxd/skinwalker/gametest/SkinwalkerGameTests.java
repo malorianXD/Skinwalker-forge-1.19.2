@@ -3,12 +3,6 @@ package com.malorianxd.skinwalker.gametest;
 import com.malorianxd.skinwalker.SkinwalkerMod;
 import com.malorianxd.skinwalker.entity.DisguiseType;
 import com.malorianxd.skinwalker.entity.SkinwalkerEntity;
-import com.malorianxd.skinwalker.games.Card;
-import com.malorianxd.skinwalker.games.FarkleRules;
-import com.malorianxd.skinwalker.games.GameType;
-import com.malorianxd.skinwalker.games.PokerEvaluator;
-import com.malorianxd.skinwalker.games.TableSession;
-import com.malorianxd.skinwalker.registry.ModBlocks;
 import com.malorianxd.skinwalker.registry.ModEffects;
 import com.malorianxd.skinwalker.registry.ModEntities;
 import com.malorianxd.skinwalker.registry.ModItems;
@@ -18,12 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-
-import java.util.List;
-import java.util.Random;
-import java.util.UUID;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -291,97 +279,6 @@ public class SkinwalkerGameTests {
         entity.reDisguise(null);
         check(helper, entity.isDisguised(), "Fallback reDisguise(null) must set disguised=true");
         check(helper, entity.getPeacefulTicks() == 240, "Fallback reDisguise(null) must grant 240 peaceful ticks");
-        helper.succeed();
-    }
-
-    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker")
-    public static void gameTableRegistriesAndRulesEngines(GameTestHelper helper) {
-        check(helper, ModBlocks.GAME_TABLE.isPresent(), "GAME_TABLE block missing");
-        check(helper, ModItems.GAME_TABLE.isPresent(), "GAME_TABLE item missing");
-
-        // Poker evaluator rankings (Royal Flush > Straight Flush > Quads > Full House > Wheel Straight > Pair)
-        var royal = PokerEvaluator.evaluateBest(List.of(
-                Card.of(3, 8), Card.of(3, 9), Card.of(3, 10), Card.of(3, 11), Card.of(3, 12),
-                Card.of(0, 0), Card.of(1, 3)));
-        var sflush = PokerEvaluator.evaluateBest(List.of(
-                Card.of(2, 3), Card.of(2, 4), Card.of(2, 5), Card.of(2, 6), Card.of(2, 7)));
-        var quads = PokerEvaluator.evaluateBest(List.of(
-                Card.of(0, 9), Card.of(1, 9), Card.of(2, 9), Card.of(3, 9), Card.of(0, 12)));
-        var fullHouse = PokerEvaluator.evaluateBest(List.of(
-                Card.of(0, 5), Card.of(1, 5), Card.of(2, 5), Card.of(0, 1), Card.of(1, 1)));
-        var wheel = PokerEvaluator.evaluateBest(List.of(
-                Card.of(0, 12), Card.of(1, 0), Card.of(2, 1), Card.of(3, 2), Card.of(0, 3)));
-        var pair = PokerEvaluator.evaluateBest(List.of(
-                Card.of(0, 7), Card.of(1, 7), Card.of(2, 0), Card.of(3, 4), Card.of(0, 9)));
-        check(helper, royal.category == 9, "Expected royal flush category 9");
-        check(helper, sflush.category == 8 && royal.compareTo(sflush) > 0, "Royal must beat straight flush");
-        check(helper, quads.category == 7 && sflush.compareTo(quads) > 0, "Straight flush must beat quads");
-        check(helper, fullHouse.category == 6 && quads.compareTo(fullHouse) > 0, "Quads must beat full house");
-        check(helper, wheel.category == 4 && fullHouse.compareTo(wheel) > 0, "Wheel A-2-3-4-5 must be straight");
-        check(helper, pair.category == 1 && wheel.compareTo(pair) > 0, "Straight must beat pair");
-
-        // Farkle (KCD2) scoring rules
-        check(helper, FarkleRules.scoreSelection(new int[]{1}).score == 100, "Single 1 should score 100");
-        check(helper, FarkleRules.scoreSelection(new int[]{5}).score == 50, "Single 5 should score 50");
-        check(helper, FarkleRules.scoreSelection(new int[]{1, 1, 1}).score == 1000, "Triple 1 should score 1000");
-        check(helper, FarkleRules.scoreSelection(new int[]{4, 4, 4}).score == 400, "Triple 4 should score 400");
-        check(helper, FarkleRules.scoreSelection(new int[]{1, 1, 1, 1}).score == 2000, "Quad 1 should score 2000");
-        check(helper, FarkleRules.scoreSelection(new int[]{1, 2, 3, 4, 5, 6}).score == 1500, "1-6 straight should score 1500");
-        check(helper, FarkleRules.scoreSelection(new int[]{1, 2, 3, 4, 5}).score == 500, "1-5 straight should score 500");
-        check(helper, FarkleRules.scoreSelection(new int[]{2, 3, 4, 5, 6}).score == 750, "2-6 straight should score 750");
-        check(helper, !FarkleRules.scoreSelection(new int[]{2}).valid, "Single 2 must be rejected");
-        check(helper, !FarkleRules.hasAnyScoringDie(new int[]{2, 3, 4, 6, 2, 3}, 0), "2,3,4,6,2,3 must be Farkle");
-        check(helper, FarkleRules.hasAnyScoringDie(new int[]{2, 3, 4, 6, 4, 4}, 0), "Triple 4 must not be Farkle");
-
-        // Blackjack Ace handling
-        check(helper, Card.blackjackTotal(List.of(Card.of(0, 12), Card.of(1, 12), Card.of(2, 7))) == 21,
-                "A+A+9 should reduce cleanly to 21");
-        helper.succeed();
-    }
-
-    @GameTest(template = EMPTY_TEMPLATE, batch = "skinwalker")
-    public static void tableSessionSoloAndMaxThreePlayers(GameTestHelper helper) {
-        TableSession solo = new TableSession(new Random(42L));
-        UUID p1 = UUID.randomUUID();
-        UUID p2 = UUID.randomUUID();
-        UUID p3 = UUID.randomUUID();
-        UUID p4 = UUID.randomUUID();
-
-        check(helper, solo.joinPlayer(p1, "Alice"), "Player 1 should join");
-        for (GameType gt : GameType.values()) {
-            solo.handleAction(p1, "return_lobby", 0);
-            solo.handleAction(p1, "select_game", gt.getId());
-            solo.handleAction(p1, "start_game", 0);
-            check(helper, solo.isInGame(), "Solo player must be able to start " + gt);
-            CompoundTag snap = solo.buildSnapshotFor(p1);
-            check(helper, snap.getBoolean("InGame"), "Snapshot must report InGame=true for " + gt);
-            if (gt == GameType.POKER) {
-                solo.handleAction(p1, "check_call", 0);
-                solo.handleAction(p1, "raise", 0);
-                solo.handleAction(p1, "check_call", 0);
-                solo.handleAction(p1, "check_call", 0);
-                check(helper, solo.buildSnapshotFor(p1).getInt("PokerStage") == 4, "Poker solo should reach showdown");
-            } else if (gt == GameType.BLACKJACK) {
-                solo.handleAction(p1, "stand", 0);
-                check(helper, solo.buildSnapshotFor(p1).getBoolean("BjOver"), "BJ stand should finish solo round");
-            } else if (gt == GameType.DURAK) {
-                solo.handleAction(p1, "take", 0);
-                check(helper, solo.buildSnapshotFor(p1).getList("Seats", Tag.TAG_COMPOUND).getCompound(0).getInt("HandCount") >= 6,
-                        "Durak solo take should add card to hand");
-            }
-        }
-
-        // Multiplayer max 3 human players & private hand filtering
-        TableSession mp = new TableSession(new Random(7L));
-        check(helper, mp.joinPlayer(p1, "P1"), "P1 join");
-        check(helper, mp.joinPlayer(p2, "P2"), "P2 join");
-        check(helper, mp.joinPlayer(p3, "P3"), "P3 join");
-        check(helper, !mp.joinPlayer(p4, "P4"), "4th player must be rejected (max 3)");
-        mp.handleAction(p1, "select_game", GameType.POKER.getId());
-        mp.handleAction(p1, "start_game", 0);
-        ListTag p1Seats = mp.buildSnapshotFor(p1).getList("Seats", Tag.TAG_COMPOUND);
-        check(helper, p1Seats.getCompound(0).getIntArray("Hand").length == 2, "P1 should see own hole cards");
-        check(helper, !p1Seats.getCompound(1).contains("Hand"), "P1 must NOT see P2 hole cards before showdown");
         helper.succeed();
     }
 }

@@ -77,7 +77,7 @@ public class GameTableScreen extends Screen {
         if (prevGame != newState.getInt("Game")) {
             this.rulesScroll = 0;
         }
-        rebuildWidgets();
+        refreshWidgets();
     }
 
     @Override
@@ -88,7 +88,7 @@ public class GameTableScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        rebuildWidgets();
+        refreshWidgets();
     }
 
     private int tableLeft() {
@@ -108,7 +108,7 @@ public class GameTableScreen extends Screen {
         ModNetwork.CHANNEL.sendToServer(new TableActionPacket(tablePos, action, arg));
     }
 
-    private void rebuildWidgets() {
+    private void refreshWidgets() {
         clearWidgets();
         boolean inGame = state.getBoolean("InGame");
         GameType game = activeGame();
@@ -124,7 +124,7 @@ public class GameTableScreen extends Screen {
         addRenderableWidget(new Button(rulesBtnX, 10, rulesBtnW, 20, rulesLabel, btn -> {
             this.showRules = !this.showRules;
             this.rulesScroll = 0;
-            rebuildWidgets();
+            refreshWidgets();
         }));
 
         if (showRules) {
@@ -380,7 +380,7 @@ public class GameTableScreen extends Screen {
         drawCenteredString(ps, this.font,
                 Component.translatable("gui.skinwalker.poker.pot", state.getInt("PokerPot")),
                 tx + TABLE_W - 76, ty + 46, COL_GOLD);
-        drawStatusLine(ps, tx + TABLE_W / 2, ty + 90);
+        renderStatusLine(ps, tx + TABLE_W / 2, ty + 90);
 
         // Community cards (5 slots)
         int[] comm = state.getIntArray("PokerCommunity");
@@ -430,7 +430,7 @@ public class GameTableScreen extends Screen {
         drawString(ps, this.font,
                 Component.translatable("gui.skinwalker.bj.bet", state.getInt("BjBet")),
                 tx + TABLE_W - 102, ty + 46, COL_GOLD);
-        drawStatusLine(ps, tx + TABLE_W / 2, ty + 96);
+        renderStatusLine(ps, tx + TABLE_W / 2, ty + 96);
 
         // Player seats (1..3 humans)
         ListTag seats = state.getList("Seats", Tag.TAG_COMPOUND);
@@ -472,7 +472,7 @@ public class GameTableScreen extends Screen {
                     sx, ty + 36, col);
         }
 
-        drawStatusLine(ps, tx + TABLE_W / 2, ty + 54);
+        renderStatusLine(ps, tx + TABLE_W / 2, ty + 54);
         drawCenteredString(ps, this.font,
                 Component.translatable("gui.skinwalker.dice.turn_score", state.getInt("DiceTurnScore")),
                 tx + TABLE_W / 2, ty + 70, COL_GOLD);
@@ -532,7 +532,7 @@ public class GameTableScreen extends Screen {
             ox += 116;
         }
 
-        drawStatusLine(ps, tx + TABLE_W / 2, ty + 50);
+        renderStatusLine(ps, tx + TABLE_W / 2, ty + 50);
 
         // Central attack/defense pairs
         int[] attacks = state.getIntArray("DurakAttacks");
